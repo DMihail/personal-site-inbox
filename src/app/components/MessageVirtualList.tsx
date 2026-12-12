@@ -40,6 +40,8 @@ export function MessageVirtualList<T>({
   "aria-label": ariaLabel,
 }: MessageVirtualListProps<T>) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const scrollTopRef = useRef(0);
+  const frameRef = useRef<number | null>(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(600);
 
@@ -57,8 +59,19 @@ export function MessageVirtualList<T>({
     return () => observer.disconnect();
   }, [useVirtual, items.length]);
 
+  useEffect(() => {
+    return () => {
+      if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
+    };
+  }, []);
+
   const onScroll = useCallback((event: UIEvent<HTMLDivElement>) => {
-    setScrollTop(event.currentTarget.scrollTop);
+    scrollTopRef.current = event.currentTarget.scrollTop;
+    if (frameRef.current !== null) return;
+    frameRef.current = requestAnimationFrame(() => {
+      frameRef.current = null;
+      setScrollTop(scrollTopRef.current);
+    });
   }, []);
 
   if (!useVirtual) {

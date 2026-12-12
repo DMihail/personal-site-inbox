@@ -2,7 +2,11 @@ import { useEffect, useEffectEvent, useRef, useState, useTransition } from "reac
 import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { pathToView, VIEW_PAGE_TITLES, viewToPath } from "@/app/features/inbox/viewRouting";
-import { mutationErrorMessage, parseMessageIdFromSearch } from "@/app/features/inbox/messageLinks";
+import {
+  mailtoUrl,
+  mutationErrorMessage,
+  parseMessageIdFromSearch,
+} from "@/app/features/inbox/messageLinks";
 import type { View } from "@/app/features/inbox/types";
 import { useAuthStore } from "@/app/store/authStore";
 import { isPortfolioApiConfigured, sendInboxReply } from "@/utils/reply-api";
@@ -55,14 +59,28 @@ export function useInboxController() {
   const [lastSync, setLastSync] = useState(() => new Date());
 
   const deepLinkMessageId = parseMessageIdFromSearch(location.search);
-  if (deepLinkMessageId && !mobileDetailOpen) {
-    setMobileDetailOpen(true);
+  const [seenDeepLinkId, setSeenDeepLinkId] = useState<string | null>(null);
+  if (deepLinkMessageId !== seenDeepLinkId) {
+    setSeenDeepLinkId(deepLinkMessageId);
+    if (deepLinkMessageId) setMobileDetailOpen(true);
   }
 
   useEffect(() => {
     startSubscription();
     return () => stopSubscription();
   }, [startSubscription, stopSubscription]);
+
+  useEffect(() => {
+    const timers = pendingDeleteTimers.current;
+    return () => {
+      const ids = [...timers.keys()];
+      for (const timer of timers.values()) window.clearTimeout(timer);
+      timers.clear();
+      for (const id of ids) {
+        void commitDelete(id).catch(() => undefined);
+      }
+    };
+  }, [commitDelete]);
 
   const consumeDeepLink = useEffectEvent((messageId: string) => {
     selectMessage(messageId);
@@ -226,7 +244,12 @@ export function useInboxController() {
 
   const handleOpenInMailClient = () => {
     if (!selectedMessage) return;
-    window.open(`mailto:${selectedMessage.senderEmail}`, "_blank");
+    const href = mailtoUrl(selectedMessage.senderEmail);
+    if (!href) {
+      toast.error("No valid email address on this message");
+      return;
+    }
+    window.open(href, "_blank", "noopener,noreferrer");
     toast.info("Opening mail client");
   };
 

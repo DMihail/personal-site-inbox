@@ -12,6 +12,7 @@ import {
 import { Button } from "./ui/button";
 import { Separator } from "./ui/separator";
 import { EmptyState } from "./EmptyState";
+import { mailtoUrl } from "../features/inbox/messageLinks";
 import type { Message } from "../features/inbox/types";
 import {
   formatClockTime,
@@ -19,6 +20,18 @@ import {
   formatMediumDate,
   formatShortDate,
 } from "@/utils/formatDate";
+
+function SenderEmail({ email, className }: { email: string; className: string }) {
+  const href = mailtoUrl(email);
+  if (!href) {
+    return <span className={className}>{email}</span>;
+  }
+  return (
+    <a href={href} className={className}>
+      {email}
+    </a>
+  );
+}
 
 interface MessageDetailProps {
   message: Message | null;
@@ -72,12 +85,10 @@ export function MessageDetail({
                 ) : null}
               </div>
               <address className="space-y-1 not-italic">
-                <a
-                  href={`mailto:${message.senderEmail}`}
+                <SenderEmail
+                  email={message.senderEmail}
                   className="ui-hover-link ui-transition text-meta text-text-secondary"
-                >
-                  {message.senderEmail}
-                </a>
+                />
                 <p className="text-meta text-text-muted">{message.company}</p>
               </address>
             </div>
@@ -150,7 +161,12 @@ export function MessageDetail({
             type="button"
             size="sm"
             variant="outline"
-            onClick={() => window.open(`mailto:${message.senderEmail}`, "_blank")}
+            onClick={() => {
+              const href = mailtoUrl(message.senderEmail);
+              if (!href) return;
+              window.open(href, "_blank", "noopener,noreferrer");
+            }}
+            disabled={!mailtoUrl(message.senderEmail)}
             className="glass ui-hover-glass border-glass-border"
           >
             <ExternalLink className="me-2 h-4 w-4" aria-hidden="true" />
@@ -220,12 +236,10 @@ export function MessageDetail({
               <div className="flex flex-col gap-0.5 sm:flex-row sm:items-center">
                 <dt className="shrink-0 text-text-muted sm:w-32">Email</dt>
                 <dd>
-                  <a
-                    href={`mailto:${message.senderEmail}`}
+                  <SenderEmail
+                    email={message.senderEmail}
                     className="ui-hover-link ui-transition font-mono text-meta text-text-secondary"
-                  >
-                    {message.senderEmail}
-                  </a>
+                  />
                 </dd>
               </div>
               <div className="flex flex-col gap-0.5 sm:flex-row sm:items-center">

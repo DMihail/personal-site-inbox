@@ -1,35 +1,51 @@
 import type { FilterOption, SortOption } from "@/app/features/inbox/types";
 import type { Message, View } from "./types";
 
-function sortMessages(messages: Message[], sortBy: SortOption) {
-  return [...messages].sort((a, b) => {
-    if (sortBy === "newest") return b.timestamp.getTime() - a.timestamp.getTime();
-    if (sortBy === "oldest") return a.timestamp.getTime() - b.timestamp.getTime();
-    if (sortBy === "unread") return (a.isRead ? 1 : 0) - (b.isRead ? 1 : 0);
-    if (sortBy === "important") return (b.isImportant ? 1 : 0) - (a.isImportant ? 1 : 0);
-    return 0;
-  });
+function compareMessages(a: Message, b: Message, sortBy: SortOption): number {
+  if (sortBy === "newest") return b.timestamp.getTime() - a.timestamp.getTime();
+  if (sortBy === "oldest") return a.timestamp.getTime() - b.timestamp.getTime();
+  if (sortBy === "unread") return (a.isRead ? 1 : 0) - (b.isRead ? 1 : 0);
+  if (sortBy === "important") return (b.isImportant ? 1 : 0) - (a.isImportant ? 1 : 0);
+  return 0;
+}
+
+function sortMessages(messages: Message[], sortBy: SortOption): Message[] {
+  if (messages.length < 2) return messages;
+  for (let i = 1; i < messages.length; i++) {
+    const prev = messages[i - 1];
+    const curr = messages[i];
+    if (prev && curr && compareMessages(prev, curr, sortBy) > 0) {
+      return messages.toSorted((a, b) => compareMessages(a, b, sortBy));
+    }
+  }
+  return messages;
+}
+
+function filterOrSame(messages: Message[], predicate: (message: Message) => boolean): Message[] {
+  if (messages.every(predicate)) return messages;
+  return messages.filter(predicate);
 }
 
 function applyView(messages: Message[], view: View) {
-  if (view === "unread") return messages.filter((m) => !m.isRead && !m.isArchived);
-  if (view === "important") return messages.filter((m) => m.isImportant && !m.isArchived);
-  if (view === "archived") return messages.filter((m) => m.isArchived);
-  if (view === "inbox") return messages.filter((m) => !m.isArchived);
+  if (view === "unread") return filterOrSame(messages, (m) => !m.isRead && !m.isArchived);
+  if (view === "important") return filterOrSame(messages, (m) => m.isImportant && !m.isArchived);
+  if (view === "archived") return filterOrSame(messages, (m) => m.isArchived);
+  if (view === "inbox") return filterOrSame(messages, (m) => !m.isArchived);
   return messages;
 }
 
 function applyFilter(messages: Message[], filterBy: FilterOption) {
   if (filterBy === "all") return messages;
-  if (filterBy === "unread") return messages.filter((m) => !m.isRead);
-  if (filterBy === "important") return messages.filter((m) => m.isImportant);
-  return messages.filter((m) => m.isArchived);
+  if (filterBy === "unread") return filterOrSame(messages, (m) => !m.isRead);
+  if (filterBy === "important") return filterOrSame(messages, (m) => m.isImportant);
+  return filterOrSame(messages, (m) => m.isArchived);
 }
 
 function applySearch(messages: Message[], queryStr: string) {
   const q = queryStr.trim().toLowerCase();
   if (!q) return messages;
-  return messages.filter(
+  return filterOrSame(
+    messages,
     (m) =>
       m.senderName.toLowerCase().includes(q) ||
       m.company.toLowerCase().includes(q) ||

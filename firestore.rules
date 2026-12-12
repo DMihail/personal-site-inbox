@@ -1,23 +1,35 @@
 rules_version = '2';
 
 // Deploy: firebase deploy --only firestore:rules
-// Single-operator inbox: restrict Firebase Auth sign-up in Console; use INBOX_ALLOWED_UIDS on the API.
+// Before deploying, create operators/{uid} for the inbox account in the
+// Firebase console (or Admin SDK). Client writes to that collection are denied.
+// A signed-in user who is not in operators/ cannot read or delete messages.
 service cloud.firestore {
   match /databases/{database}/documents {
+    function isOperator() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/operators/$(request.auth.uid));
+    }
+
+    match /operators/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+
     match /messages/{messageId} {
-      allow read, delete: if request.auth != null;
-      allow update: if request.auth != null
+      allow read, delete: if isOperator();
+      allow update: if isOperator()
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['read', 'archived', 'important']);
       allow create: if false;
     }
 
     match /fcmTokens/{uid} {
-      allow read: if request.auth != null && request.auth.uid == uid;
+      allow read: if isOperator() && request.auth.uid == uid;
 
       match /devices/{deviceId} {
-        allow read, delete: if request.auth != null && request.auth.uid == uid;
-        allow create, update: if request.auth != null
+        allow read, delete: if isOperator() && request.auth.uid == uid;
+        allow create, update: if isOperator()
           && request.auth.uid == uid
           && deviceId.matches('^[a-zA-Z0-9_-]{8,64}$')
           && request.resource.data.uid == uid

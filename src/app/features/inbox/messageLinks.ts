@@ -16,3 +16,12 @@ export function parseMessageIdFromSearch(search: string): string | null {
   const id = params.get("message")?.trim();
   return id || null;
 }
+
+/** Rejects header-injection and non-address characters before building a mailto link. */
+const SAFE_EMAIL = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+
+export function mailtoUrl(email: string): string | null {
+  const trimmed = email.trim();
+  if (!SAFE_EMAIL.test(trimmed)) return null;
+  return `mailto:${trimmed}`;
+}
