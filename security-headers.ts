@@ -2,8 +2,8 @@
  * Shared HTTP security headers for Vite dev/preview and Vercel (`vercel.json`).
  * Keep `vercel.json` in sync — run `npm run sync:security-headers` after edits.
  *
- * For a tight portfolio API allowlist, set `VITE_PORTFOLIO_API_URL` before syncing
- * (or when starting Vite) so `connect-src` includes that origin instead of `https:`.
+ * Set `VITE_PORTFOLIO_API_URL` before syncing (or when starting Vite) so
+ * `connect-src` includes that HTTPS origin. Same-origin `/api` stays on `'self'`.
  */
 
 /** Standard features only — `notifications` / `push` are not valid Permissions-Policy tokens in Chromium. */
@@ -43,8 +43,8 @@ function buildConnectSrc(extra: string[] = []): string {
     "wss://*.firebaseio.com",
     "https://*.firebaseapp.com",
     "https://www.gstatic.com",
-    // Prefer exact portfolio API origin; fall back to https: when unset (local / pre-sync).
-    portfolioOrigin ?? "https:",
+    // Exact portfolio origin only. Same-origin `/api` stays covered by 'self'.
+    ...(portfolioOrigin ? [portfolioOrigin] : []),
     ...extra,
   ].join(" ");
 }

@@ -32,10 +32,20 @@ function bindVisibilityRefresh(uid: string): void {
   document.addEventListener("visibilitychange", onVisibilityChange);
 }
 
+function unbindVisibilityRefresh(): void {
+  boundUid = null;
+  if (visibilityTimer) {
+    clearTimeout(visibilityTimer);
+    visibilityTimer = undefined;
+  }
+  document.removeEventListener("visibilitychange", onVisibilityChange);
+}
+
 async function runForUser(uid: string | null): Promise<void> {
   await waitForPushStoreHydration();
 
   if (!uid) {
+    unbindVisibilityRefresh();
     void usePushStore.getState().sync(null);
     return;
   }

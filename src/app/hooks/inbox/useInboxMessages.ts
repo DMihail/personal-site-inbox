@@ -1,4 +1,4 @@
-import { useDeferredValue, useTransition } from "react";
+import { useDeferredValue, useMemo, useTransition } from "react";
 import { useShallow } from "zustand/react/shallow";
 import {
   selectFilteredMessages,
@@ -38,17 +38,17 @@ export function useInboxMessages(currentView: View) {
     useShallow((s) => selectMessageCounts(s.messages)),
   );
 
-  const activeFilterBy =
-    currentView !== "archived" && filterBy === "archived" ? "all" : filterBy;
+  const activeFilterBy = currentView !== "archived" && filterBy === "archived" ? "all" : filterBy;
 
-  const filteredMessages = selectFilteredMessages(
-    messages,
-    currentView,
-    activeFilterBy,
-    deferredSearchQuery,
-    sortBy,
+  const filteredMessages = useMemo(
+    () =>
+      selectFilteredMessages(messages, currentView, activeFilterBy, deferredSearchQuery, sortBy),
+    [messages, currentView, activeFilterBy, deferredSearchQuery, sortBy],
   );
-  const selectedMessage = selectSelectedMessage(messages, selectedMessageId);
+  const selectedMessage = useMemo(
+    () => selectSelectedMessage(messages, selectedMessageId),
+    [messages, selectedMessageId],
+  );
   const isSearchPending = searchQuery !== deferredSearchQuery;
   const showMessagesLoading = isLoading && !hasLoadedOnce;
 

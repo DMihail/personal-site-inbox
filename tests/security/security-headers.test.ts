@@ -85,6 +85,17 @@ describe("security headers", () => {
     expect(portfolioApiConnectOrigin("not-a-url")).toBeNull();
   });
 
+  it("does not allow every https origin when the portfolio API URL is unset", () => {
+    const previous = process.env.VITE_PORTFOLIO_API_URL;
+    delete process.env.VITE_PORTFOLIO_API_URL;
+    try {
+      expect(buildContentSecurityPolicy()).not.toMatch(/connect-src[^;]*\shttps:(;|$)/);
+    } finally {
+      if (previous === undefined) delete process.env.VITE_PORTFOLIO_API_URL;
+      else process.env.VITE_PORTFOLIO_API_URL = previous;
+    }
+  });
+
   it("uses exact portfolio origin in connect-src when env is set", () => {
     const previous = process.env.VITE_PORTFOLIO_API_URL;
     process.env.VITE_PORTFOLIO_API_URL = "https://api.example.com/";

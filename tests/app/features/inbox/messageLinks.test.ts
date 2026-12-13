@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  mailtoUrl,
   messageDeepLinkPath,
   mutationErrorMessage,
   parseMessageIdFromSearch,
@@ -16,6 +17,14 @@ describe("messageLinks", () => {
     expect(parseMessageIdFromSearch("message=msg-1&x=1")).toBe("msg-1");
     expect(parseMessageIdFromSearch("")).toBeNull();
     expect(parseMessageIdFromSearch("?foo=bar")).toBeNull();
+  });
+
+  it("builds mailto links only for plain email addresses", () => {
+    expect(mailtoUrl("ada@example.com")).toBe("mailto:ada@example.com");
+    expect(mailtoUrl("  ada@example.com  ")).toBe("mailto:ada@example.com");
+    expect(mailtoUrl("ada@example.com\r\nBcc:evil@example.com")).toBeNull();
+    expect(mailtoUrl("not an email")).toBeNull();
+    expect(mailtoUrl("javascript:alert(1)")).toBeNull();
   });
 
   it("formats mutation errors", () => {

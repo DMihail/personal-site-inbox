@@ -87,6 +87,16 @@ describe("messageSelectors", () => {
       expect(result.map((m) => m.id)).toEqual(["b", "a"]);
     });
 
+    it("keeps an already newest-first inbox list", () => {
+      const messages = [
+        createMessage({ id: "new", timestamp: new Date("2024-06-12T10:00:00Z") }),
+        createMessage({ id: "old", timestamp: new Date("2024-06-10T10:00:00Z") }),
+      ];
+      const result = selectFilteredMessages(messages, "inbox", "all", "", "newest");
+      expect(result.map((m) => m.id)).toEqual(["new", "old"]);
+      expect(result).toBe(messages);
+    });
+
     it("combines filter unread with view inbox", () => {
       const result = selectFilteredMessages(sampleMessages(), "inbox", "unread", "", "newest");
       expect(result.map((m) => m.id)).toEqual(["a"]);
