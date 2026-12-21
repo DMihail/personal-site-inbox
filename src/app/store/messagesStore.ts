@@ -1,9 +1,12 @@
 import { create } from "zustand";
 import { getFirestoreDb } from "@/utils/firestore";
 import type { FilterOption, Message, SortOption } from "../features/inbox/types";
+import { mapFirestoreMessage } from "../features/inbox/mapFirestoreMessage";
 import {
-  mapFirestoreMessage,
-} from "../features/inbox/mapFirestoreMessage";
+  inboxLoadErrorMessage,
+  mapSnapshotMessages,
+  sameMessageList,
+} from "../features/inbox/snapshotMessages";
 import { shouldToastForMessageChange } from "../notifications/shouldToastForMessageChange";
 import { notifyIncomingMessage } from "../notifications/notifyIncomingMessage";
 import {
@@ -103,7 +106,9 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
         if (get()._subscribeGeneration !== generation) return;
 
         for (const id of readPendingDeleteIds()) {
-          void get().commitDelete(id).catch(() => undefined);
+          void get()
+            .commitDelete(id)
+            .catch(() => undefined);
         }
 
         const { collection, onSnapshot, orderBy, query } = await import("firebase/firestore");
@@ -128,17 +133,17 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
             }
 
             const pendingIds = hiddenDeleteIds(get()._pendingDeletes);
-            const msgs: Message[] = [];
-            snap.forEach((d) => {
-              if (pendingIds.has(d.id)) return;
-              const mapped = mapFirestoreMessage(d.id, d.data());
-              if (mapped) msgs.push(mapped);
-            });
+            const previous = get().messages;
+            const msgs = mapSnapshotMessages(snap.docs, previous, pendingIds);
+            if (get().hasLoadedOnce && sameMessageList(previous, msgs)) {
+              set({ isLoading: false, error: null });
+              return;
+            }
             set({ messages: msgs, isLoading: false, error: null, hasLoadedOnce: true });
           },
           (err) => {
             if (get()._subscribeGeneration !== generation) return;
-            set({ error: err.message, isLoading: false });
+            set({ error: inboxLoadErrorMessage(err), isLoading: false });
           },
         );
 
@@ -151,8 +156,7 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
       })
       .catch((err: unknown) => {
         if (get()._subscribeGeneration !== generation) return;
-        const message = err instanceof Error ? err.message : "Could not connect to inbox";
-        set({ error: message, isLoading: false, _unsubscribe: null });
+        set({ error: inboxLoadErrorMessage(err), isLoading: false, _unsubscribe: null });
       })
       .finally(() => {
         if (get()._subscribeGeneration === generation) {
